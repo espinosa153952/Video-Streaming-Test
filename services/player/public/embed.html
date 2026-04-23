@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Player</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: system-ui, sans-serif;
+      color: #fff;
+    }
+    #container {
+      width: 100%;
+      max-width: 960px;
+      aspect-ratio: 16 / 9;
+      position: relative;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+      background: #000;
+    }
+    #status {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid rgba(255,255,255,0.15);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    .error-icon {
+      font-size: 40px;
+    }
+    .message {
+      font-size: 16px;
+      color: rgba(255,255,255,0.85);
+      max-width: 320px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <video id="video" controls playsinline></video>
+    <div id="status">
+      <div class="spinner" id="spinner"></div>
+      <div class="message" id="message">Loading video...</div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.7/dist/hls.min.js"></script>
+  <script>
+    const videoId = location.pathname.split('/').filter(Boolean).pop();
+    const apiBase = location.origin;
+    const video = document.getElementById('video');
+    const spinner = document.getElementById('spinner');
+    const message = document.getElementById('message');
+
+    function showError(text) {
+      spinner.style.display = 'none';
+      const icon = document.createElement('div');
+      icon.className = 'error-icon';
+      icon.textContent = '⚠';
+      document.getElementById('status').prepend(icon);
+      message.textContent = text;
+    }
+
+    function showVideo(hlsUrl) {
+      document.getElementById('status').style.display = 'none';
+      video.style.display = 'block';
+
+      if (window.Hls && Hls.isSupported()) {
+        const hls = new Hls({ maxBufferLength: 30, startLevel: -1 });
+        hls.loadSource(hlsUrl);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            showError('Playback error. Please refresh to try again.');
+          }
+        });
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = hlsUrl;
+      } else {
+        showError('Your browser does not support HLS playback.');
+      }
+    }
+
+    async function loadVideo() {
+      if (!videoId || videoId === 'embed') {
+        return showError('Invalid video link.');
+      }
+
+      try {
+        const res = await fetch(`${apiBase}/api/v1/videos/${videoId}`);
+        if (res.status === 404) return showError('Video not found.');
+        if (!res.ok) return showError('Unable to load video.');
+
+        const data = await res.json();
+        if (data.status === 'ready' && data.hlsUrl) {
+          showVideo(data.hlsUrl);
+          return;
+        }
+
+        if (data.status === 'error') {
+          return showError('This video could not be processed.');
+        }
+
+        message.textContent = 'Video is being processed. Please wait...';
+        setTimeout(loadVideo, 5000);
+      } catch (err) {
+        showError('Network error. Check your connection and try again.');
+      }
+    }
+
+    loadVideo();
+  </script>
+</body>
+</html>

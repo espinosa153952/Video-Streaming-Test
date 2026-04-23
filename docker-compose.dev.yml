@@ -1,0 +1,16 @@
+services:
+  api:
+    build:
+      context: ./services/api
+      target: builder
+    command: npx ts-node-dev --respawn --transpile-only src/index.ts
+    volumes:
+      - ./services/api/src:/app/src
+      - ./services/api/package.json:/app/package.json:ro
+      - ./services/api/tsconfig.json:/app/tsconfig.json:ro
+    ports:
+      - "3000:3000"
+
+  player:
+    ports:
+      - "8080:8080"

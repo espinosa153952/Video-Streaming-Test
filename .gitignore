@@ -1,0 +1,10 @@
+.env
+node_modules/
+services/api/node_modules/
+services/transcoder/node_modules/
+services/player/node_modules/
+services/nginx/node_modules/
+dist/
+*.log
+**/npm-debug.log*
+.DS_Store
